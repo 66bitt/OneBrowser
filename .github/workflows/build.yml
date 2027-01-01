@@ -2,7 +2,7 @@ name: Build OneBrowser
 on: workflow_dispatch
 jobs:
   windows:
-    runs-on: windows-latest
+    runs-on: windows-2022
     timeout-minutes: 360
     steps:
       - uses: actions/checkout@v4
@@ -25,8 +25,17 @@ jobs:
           MOZILLABUILD: C:\mozilla-build
           MOZBUILD_STATE_PATH: ${{ github.workspace }}\state
         run: |
-          C:\mozilla-build\msys2\usr\bin\bash.exe -lc 'export PATH=/c/mozilla-build/python3:/c/mozilla-build/python3/Scripts:$PATH && cd src && ./mach build && mkdir -p obj/dist/bin/distribution && cp ../policies.json obj/dist/bin/distribution/ && ./mach package'
+          C:\mozilla-build\msys2\usr\bin\bash.exe -lc 'set -o pipefail; export PATH=/c/mozilla-build/python3:/c/mozilla-build/python3/Scripts:$PATH; cd src && { ./mach build && mkdir -p obj/dist/bin/distribution && cp ../policies.json obj/dist/bin/distribution/ && ./mach package; } 2>&1 | tee ../build.log'
           if ($LASTEXITCODE) { exit 1 }
+      - name: Show the real errors
+        if: failure()
+        run: |
+          Select-String -Path build.log -Pattern 'error:|error C\d|fatal error|STL1000|No space left' | Select-Object -First 30 | ForEach-Object { $_.Line.Substring(0, [Math]::Min(600, $_.Line.Length)) }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: build-log
+          path: build.log
       - uses: actions/upload-artifact@v4
         with:
           name: OneBrowser-Windows
