@@ -1,0 +1,35 @@
+name: Build OneBrowser
+on: workflow_dispatch
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get Firefox ESR 153 source
+        run: git clone --depth 1 -b esr153 -c core.autocrlf=false https://github.com/mozilla-firefox/firefox src
+      - name: Apply OneBrowser branding
+        run: |
+          pip install pillow
+          python brand.py src
+          copy mozconfig src\mozconfig
+        shell: cmd
+      - name: Install MozillaBuild
+        run: |
+          curl.exe -fLo mb.exe https://ftp.mozilla.org/pub/mozilla.org/mozilla/libraries/win32/MozillaBuildSetup-Latest.exe
+          Start-Process .\mb.exe -ArgumentList '/S' -Wait
+      - name: Compile and package
+        env:
+          MSYSTEM: MINGW64
+          CHERE_INVOKING: '1'
+          MOZBUILD_STATE_PATH: ${{ github.workspace }}\state
+        run: |
+          C:\mozilla-build\msys2\usr\bin\bash.exe -lc "cd src && ./mach build && mkdir -p obj/dist/bin/distribution && cp ../policies.json obj/dist/bin/distribution/ && ./mach package"
+          if ($LASTEXITCODE) { exit 1 }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OneBrowser-Windows
+          path: |
+            src/obj/dist/install/**/*.exe
+            src/obj/dist/*.zip
+          if-no-files-found: error
