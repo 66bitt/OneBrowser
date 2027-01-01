@@ -18,13 +18,14 @@ jobs:
         run: |
           curl.exe -fLo mb.exe https://ftp.mozilla.org/pub/mozilla.org/mozilla/libraries/win32/MozillaBuildSetup-Latest.exe
           Start-Process .\mb.exe -ArgumentList '/S' -Wait
-      - name: Compile and package
+            - name: Compile and package
         env:
           MSYSTEM: MINGW64
           CHERE_INVOKING: '1'
+          MOZILLABUILD: C:\mozilla-build
           MOZBUILD_STATE_PATH: ${{ github.workspace }}\state
         run: |
-          C:\mozilla-build\msys2\usr\bin\bash.exe -lc "cd src && ./mach build && mkdir -p obj/dist/bin/distribution && cp ../policies.json obj/dist/bin/distribution/ && ./mach package"
+          C:\mozilla-build\msys2\usr\bin\bash.exe -lc 'export PATH=/c/mozilla-build/python3:/c/mozilla-build/python3/Scripts:$PATH && cd src && ./mach build && mkdir -p obj/dist/bin/distribution && cp ../policies.json obj/dist/bin/distribution/ && ./mach package'
           if ($LASTEXITCODE) { exit 1 }
       - uses: actions/upload-artifact@v4
         with:
