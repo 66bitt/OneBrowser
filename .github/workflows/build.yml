@@ -6,13 +6,15 @@ jobs:
     timeout-minutes: 360
     steps:
       - uses: actions/checkout@v4
-      - name: Get Firefox ESR 153 source
-        run: git clone --depth 1 -b esr153 -c core.autocrlf=false https://github.com/mozilla-firefox/firefox src
+      - name: Get LibreWolf source
+        run: |
+          curl.exe -fLo lw.tar.gz https://librewolf.dev/api/packages/librewolf/generic/librewolf-source/162.0.2-1/librewolf-162.0.2-1.source.tar.gz
+          C:\Windows\System32\tar.exe -xf lw.tar.gz
+          Rename-Item librewolf-162.0.2-1 src
       - name: Apply OneBrowser branding
         run: |
           pip install pillow
           python brand.py src
-          copy mozconfig src\mozconfig
         shell: cmd
       - name: Install MozillaBuild
         run: |
@@ -25,21 +27,16 @@ jobs:
           MOZILLABUILD: C:\mozilla-build
           MOZBUILD_STATE_PATH: ${{ github.workspace }}\state
         run: |
-          C:\mozilla-build\msys2\usr\bin\bash.exe -lc 'set -o pipefail; export PATH=/c/mozilla-build/python3:/c/mozilla-build/python3/Scripts:$PATH; cd src && { ./mach build && mkdir -p obj/dist/bin/distribution && cp ../policies.json obj/dist/bin/distribution/ && ./mach package; } 2>&1 | tee ../build.log'
+          C:\mozilla-build\msys2\usr\bin\bash.exe -lc 'set -o pipefail; export PATH=/c/mozilla-build/python3:/c/mozilla-build/python3/Scripts:$PATH; cd src && { ./mach build && ./mach package; } 2>&1 | tee ../build.log'
           if ($LASTEXITCODE) { exit 1 }
       - name: Show the real errors
         if: failure()
         run: |
           Select-String -Path build.log -Pattern 'error:|error C\d|fatal error|STL1000|No space left' | Select-Object -First 30 | ForEach-Object { $_.Line.Substring(0, [Math]::Min(600, $_.Line.Length)) }
       - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: build-log
-          path: build.log
-      - uses: actions/upload-artifact@v4
         with:
           name: OneBrowser-Windows
           path: |
-            src/obj/dist/install/**/*.exe
-            src/obj/dist/*.zip
+            src/obj*/dist/install/**/*.exe
+            src/obj*/dist/*.zip
           if-no-files-found: error
