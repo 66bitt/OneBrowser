@@ -18,7 +18,7 @@ jobs:
         run: |
           curl.exe -fLo mb.exe https://ftp.mozilla.org/pub/mozilla.org/mozilla/libraries/win32/MozillaBuildSetup-Latest.exe
           Start-Process .\mb.exe -ArgumentList '/S' -Wait
-            - name: Compile and package
+      - name: Compile and package
         env:
           MSYSTEM: MINGW64
           CHERE_INVOKING: '1'
