@@ -31,4 +31,5 @@ for p in src.rglob('*'):
             p.write_text(t.replace('LibreWolf','OneBrowser'),encoding='utf-8',errors='surrogateescape',newline='\n')
 with open(src/'mozconfig','a',newline='\n') as f:
     f.write('\nac_add_options --with-branding=browser/branding/onebrowser\nac_add_options --with-app-name=onebrowser\nac_add_options --with-app-basename=OneBrowser\nac_add_options --enable-bootstrap\n')
+edit(src/'mozconfig', lambda t: '\n'.join(l for l in t.split('\n') if '--with-l10n-base' not in l))
 print('branding applied')
