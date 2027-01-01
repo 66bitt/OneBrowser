@@ -8,9 +8,19 @@ jobs:
       - uses: actions/checkout@v4
       - name: Get LibreWolf source
         run: |
-          curl.exe -fLo lw.tar.gz https://librewolf.dev/api/packages/librewolf/generic/librewolf-source/162.0.2-1/librewolf-162.0.2-1.source.tar.gz
+          $url = $null
+          try {
+            $r = Invoke-RestMethod https://librewolf.dev/api/v1/repos/librewolf/source/releases/latest
+            $text = "$($r.body) $($r.assets.browser_download_url -join ' ')"
+            $url = [regex]::Match($text, 'https://[^\s()\[\]]+\.source\.tar\.gz(?![.\w])').Value
+          } catch { Write-Host "Release lookup failed: $_" }
+          if (-not $url) { $url = 'https://librewolf.dev/api/packages/librewolf/generic/librewolf-source/162.0.1-1/librewolf-162.0.1-1.source.tar.gz' }
+          Write-Host "Downloading $url"
+          curl.exe -fLo lw.tar.gz $url
+          if ($LASTEXITCODE) { throw 'Download failed' }
           C:\Windows\System32\tar.exe -xf lw.tar.gz
-          Rename-Item librewolf-162.0.2-1 src
+          if ($LASTEXITCODE) { throw 'Unpacking failed' }
+          Get-ChildItem -Directory -Filter librewolf-* | Rename-Item -NewName src
       - name: Apply OneBrowser branding
         run: |
           pip install pillow
@@ -30,7 +40,7 @@ jobs:
           C:\mozilla-build\msys2\usr\bin\bash.exe -lc 'set -o pipefail; export PATH=/c/mozilla-build/python3:/c/mozilla-build/python3/Scripts:$PATH; cd src && { ./mach build && ./mach package; } 2>&1 | tee ../build.log'
           if ($LASTEXITCODE) { exit 1 }
       - name: Show the real errors
-        if: failure()
+        if: failure() && hashFiles('build.log') != ''
         run: |
           Select-String -Path build.log -Pattern 'error:|error C\d|fatal error|STL1000|No space left' | Select-Object -First 30 | ForEach-Object { $_.Line.Substring(0, [Math]::Min(600, $_.Line.Length)) }
       - uses: actions/upload-artifact@v4
